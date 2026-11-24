@@ -10,9 +10,7 @@ import BillingPage from './pages/BillingPage';
 import ReportsPage from './pages/ReportsPage';
 import SettingsPage from './pages/SettingsPage';
 import LogInPage from './pages/LogInPage';
-import SignUpPage from './pages/SignUpPage';
 import MainLayout from './layouts/MainLayout';
-import AuthLayout from './layouts/AuthLayout';
 
 function App() {
 
@@ -31,10 +29,7 @@ function App() {
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
-          <Route element={<AuthLayout />}>
-            <Route path="/login" element={<LogInPage />} />
-            <Route path="/signup" element={<SignUpPage />} />
-          </Route>
+          <Route path="/login" element={<LogInPage />} />
         </Routes>
       </BrowserRouter>
     </>
