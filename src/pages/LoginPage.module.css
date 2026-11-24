@@ -1,0 +1,120 @@
+/* Login.module.css */
+.pageWrapper {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+}
+
+/* Левая фиолетовая панель */
+.brandSide {
+  display: none; /* Скрыто на мобильных */
+  flex: 1;
+  background-color: var(--primary-color);
+  color: white;
+  padding: 40px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.brandSide h2 {
+  font-size: 32px;
+  margin-top: 20px;
+  margin-bottom: 10px;
+}
+
+.brandSide p {
+  font-size: 16px;
+  opacity: 0.8;
+  max-width: 400px;
+}
+
+/* Правая панель с формой */
+.formSide {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 40px;
+  background-color: #FFFFFF;
+}
+
+.formContainer {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+}
+
+.logoContainer {
+  width: 80px;
+  height: 80px;
+  background-color: var(--primary-color);
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.logoIcon {
+  color: white;
+  width: 40px;
+  height: 40px;
+}
+
+.title {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  font-size: 15px;
+  color: var(--text-muted);
+  margin-bottom: 40px;
+}
+
+.form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.forgotPassword {
+  text-align: right;
+  width: 100%;
+  margin-top: -8px;
+  margin-bottom: 24px;
+}
+
+.forgotPassword a {
+  font-size: 13px;
+  color: var(--primary-color);
+  text-decoration: none;
+}
+
+.footer {
+  margin-top: 40px;
+  font-size: 14px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.footer a {
+  color: var(--primary-color);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+/* Адаптив для планшетов и десктопов */
+@media (min-width: 900px) {
+  .brandSide {
+    display: flex; /* Показываем левую часть на больших экранах */
+  }
+  
+  .formSide {
+    flex: 1.2; /* Форма занимает чуть больше места */
+  }
+}

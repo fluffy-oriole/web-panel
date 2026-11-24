@@ -1,0 +1,81 @@
+/* src/styles/global.css */
+:root {
+  --primary-color: #6C4EE5;
+  --primary-hover: #5A3ED4;
+  --bg-color: #F8F9FA;
+  --text-main: #1A1A1A;
+  --text-muted: #8E8E93;
+  --input-bg: #FFFFFF;
+  --input-border: #E5E5EA;
+  --border-radius: 12px;
+  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-family);
+  background-color: var(--bg-color);
+  color: var(--text-main);
+  margin: 0;
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* Общие стили для кнопок */
+.btn-primary {
+  width: 100%;
+  padding: 14px;
+  background-color: var(--primary-color);
+  color: white;
+  border: none;
+  border-radius: var(--border-radius);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  margin-top: 10px;
+}
+
+.btn-primary:hover {
+  background-color: var(--primary-hover);
+}
+
+/* Общие стили для полей ввода */
+.input-group {
+  position: relative;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+}
+
+.input-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--text-muted);
+  width: 20px;
+  height: 20px;
+}
+
+.input-field {
+  width: 100%;
+  padding: 14px 14px 14px 44px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--border-radius);
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.2s ease;
+  background-color: var(--input-bg);
+}
+
+.input-field:focus {
+  border-color: var(--primary-color);
+}
+
+.input-field::placeholder {
+  color: var(--text-muted);
+}

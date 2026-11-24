@@ -1,0 +1,487 @@
+Источник: https://ru.yougile.com/team/798cbb67afc5/Smart-District/%D0%9F%D1%80%D0%BE%D0%B5%D0%BA%D1%82/SMA-14
+Задача: SMA-14 — Контракты между частями системы
+
+Контракты между частями системы: MQTT-топики для плат и шлюза, REST-эндпоинты и WebSocket-события для клиентов. Построены на основе вкладки «Функционал по частям»; имена и поля — предложение, правьте прямо здесь.
+
+1. Общие соглашения
+
+MQTT
+
+Схема топика: district/{zone}/{device}/{kind}. Зоны: flat, entrance, gate, parking, yard, water.
+Виды сообщений (kind):
+kind	Направление	Зачем	QoS	retain
+state	ESP →	Текущее состояние устройства: сразу при изменении и раз в 30 с	0	да
+event	ESP →	Разовое событие: приложили метку, нажали кнопку	1	нет
+cmd	→ ESP	Команда устройству	1	нет
+ack	ESP →	Результат команды	1	нет
+Все payload — JSON, время ts — Unix-секунды. У команды есть id, ack возвращает тот же id:
+
+cmd: {"id": "c-8f2a", "action": "set", "on": true, "brightness": 70} ack: {"id": "c-8f2a", "ok": true, "error": null, "ts": 1765000000}
+
+События из режима демонстрации идут по тем же топикам с полем "sim": true.
+
+REST
+
+Базовый путь /api/v1, формат JSON, авторизация Authorization: Bearer <access_token>.
+Списки: ?limit=50&cursor=..., ответ {"items": [...], "next_cursor": "..."}.
+Ошибки: {"error": {"code": "forbidden", "message": "..."}} с кодом HTTP 400 / 401 / 403 / 404 / 409 / 422.
+Команды устройствам асинхронные: ответ 202 {"command_id": "...", "status": "pending"}, результат приходит событием command.result по WebSocket. Таймаут — 3 с.
+Даты в REST — ISO 8601 (2026-11-08T14:30:00+03:00).
+
+WebSocket: одно соединение /api/v1/ws?token=<access_token>, клиент подписывается на каналы (раздел 10).
+
+Роли (колонка «Кто» в таблицах ниже):
+
+Роль	Кто это
+resident	Жилец (владелец или член семьи)
+panel	Настенная панель квартиры, права жильца на одну квартиру
+concierge	Консьерж
+support	Оператор поддержки УК
+staff	Исполнитель УК (сантехник, электрик)
+admin	Администратор УК, видит и меняет всё
+2. MQTT: платы и устройства
+
+Семь плат ESP32 на два макета. Квартира одна, поэтому id квартиры в топике нет: сервер привязывает устройства к квартире по реестру.
+
+Плата	Зона	Что подключено
+esp-flat-1	flat	Свет 5 комнат, RGB, климат, датчик CO₂, шторы, розетка
+esp-flat-2	flat	Протечки, кран, дым и газ, герконы, движение, замок, звонок, SOS, сирена, счётчики
+esp-entrance	entrance	Замок и датчик двери, RFID, свет и движение, дым
+esp-gate	gate	Шлагбаум, 2 датчика машины, RFID, светофор, табло мест
+esp-parking	parking	10–15 датчиков мест через расширитель портов MCP23017, адресная LED-лента над местами, зарядка
+esp-yard	yard	Фонари, датчик освещённости, движение, 2–3 контейнера, метеостанция, полив
+esp-water	water	Насос, расход, давление, протечка, задвижка, уровень в баке, клапан прорыва, подсветка трассы
+
+Топики платы — одинаковые для всех:
+
+Топик	Направление	Payload
+district/board/{board_id}/status	ESP →, retain, LWT	"online" / "offline"
+district/board/{board_id}/info	ESP →, retain	{"fw": "1.2.0", "ip": "10.0.0.21", "rssi": -58, "uptime": 3600}
+district/board/{board_id}/cmd	→ ESP	{"action": "reboot"}, {"action": "ota", "url": "..."}, {"action": "identify"} (помигать)
+
+Квартира — district/flat/{device}/...
+
+Устройство	{device}	state	cmd
+Свет	light-kitchen, light-living, light-bedroom, light-bath, light-hall	{"on": true, "brightness": 70}	set on, brightness
+Подсветка RGB	rgb-living	{"on": true, "color": "#FF8800", "brightness": 50}	set on, color, brightness
+Климат	climate	{"temp": 22.4, "humidity": 41, "target": 23, "mode": "comfort", "heating": true, "fan": false}	set target, mode
+Качество воздуха	air	{"co2": 780}	—
+Шторы	curtains-living	{"position": 50}	set position; open; close
+Розетка	socket-1	{"on": false, "power_w": 0}	set on
+Протечка	leak-bath, leak-kitchen	{"leak": false}	—
+Кран воды	valve	{"open": true}	set open
+Дым и газ	smoke	{"smoke": false, "gas": false, "level": 120}	—
+Окно, дверь	window-living, door-main	{"open": false}	—
+Движение	motion-hall	{"motion": true}	—
+Замок двери	lock-main	{"locked": true}	lock; unlock
+Звонок, SOS	doorbell, sos	event: {"pressed": true}	—
+Сирена	siren	{"on": false}	set on, pattern
+Счётчики	meter-water, meter-power	{"total": 123.456, "unit": "m3"}	—
+
+Подъезд — district/entrance/{device}/...
+
+Устройство	{device}	state	cmd
+Дверь подъезда	door	{"open": false, "locked": true}	unlock seconds; lock; release (держать открытой при эвакуации)
+Считыватель RFID	rfid	event: {"uid": "04A1B2C3"}	enroll timeout — ждать новую метку
+Свет	light	{"on": true, "mode": "auto"}	set on, mode
+Движение	motion	{"motion": true}	—
+Дым	smoke	{"smoke": false, "level": 90}	—
+
+Въезд — district/gate/{device}/...
+
+Устройство	{device}	state	cmd
+Шлагбаум	barrier	{"position": "closed"} (open / closed / moving)	open direction (in / out); close
+Датчики машины	car-in, car-out	{"present": true, "distance_cm": 12}	—
+Считыватель RFID	rfid	event: {"uid": "0B77E120"}	enroll timeout
+Светофор	traffic-light	{"color": "red"}	set color
+Табло мест	free-display	{"free": 7}	set free
+
+Парковка — district/parking/{device}/...
+
+Устройство	{device}	state	cmd
+Место	spot-01 … spot-15	{"occupied": true}	—
+Подсветка мест	spot-leds	— (зелёный / красный плата ставит сама)	highlight spot, color, blink — например, нарушение
+Зарядка	ev-charger	{"status": "charging"} (free / charging)	—
+
+Двор — district/yard/{device}/...
+
+Устройство	{device}	state	cmd
+Фонари	lamps	{"on": true, "level": 50, "mode": "auto"}	set on, level; mode auto / manual / schedule
+Освещённость	light-sensor	{"lux": 35}	—
+Движение	motion	{"motion": false}	—
+Контейнеры	bin-1, bin-2, bin-3	{"fill": 72} (%)	—
+Метеостанция	weather	{"temp": -3.5, "humidity": 80, "pressure": 748}	—
+Полив	irrigation	{"on": false, "soil": 34}	set on, minutes; mode auto / manual
+
+Водопровод — district/water/{device}/...
+
+Устройство	{device}	state	cmd
+Насос	pump	{"on": true, "power": 60}	set on, power
+Расход	flow	{"lpm": 2.4, "total": 15.2}	—
+Давление	pressure	{"bar": 0.8}	—
+Протечка	leak	{"leak": false}	—
+Задвижка	valve	{"open": true}	set open
+Уровень в баке	tank	{"level": 64, "low": false}	—
+Клапан прорыва	burst-valve	{"open": false}	set open (только из демо)
+Подсветка трассы	pipe-light	{"mode": "normal"}	set mode: normal / alarm / off
+3. MQTT: шлюз Raspberry и сервер
+
+Шлюз — сервис на Python рядом с Mosquitto на Raspberry. Он слушает district/#, сам выполняет правила безопасности и проверяет RFID-метки, поэтому дверь и шлагбаум работают даже без сервера.
+
+Топики шлюза
+
+Топик	Направление	Payload
+district/gateway/status	шлюз →, retain, LWT	"online" / "offline"
+district/gateway/heartbeat	шлюз →, раз в 30 с	{"cpu_temp": 52, "uptime": 86400, "buffer": 0, "server": "connected"}
+district/gateway/rules	сервер →, retain	Пороги и настройки правил: {"pressure_min_bar": 0.4, "door_unlock_s": 5, "lux_on": 40, "version": 7}
+district/gateway/keys	сервер →, retain	Разрешённые метки: {"entrance": ["04A1B2C3"], "gate": ["0B77E120"], "version": 12}
+district/gateway/access	шлюз →	Решение по метке: {"reader": "entrance/rfid", "uid": "04A1B2C3", "granted": true}
+district/gateway/rule-fired	шлюз →	Сработало правило: {"rule": "flat-leak", "trigger": "flat/leak-bath", "actions": ["flat/valve close"]}
+district/demo/reset	сервер →	{} — шлюз рассылает всем устройствам исходное состояние
+district/demo/simulate	сервер →	{"zone": "flat", "device": "leak-bath", "state": {"leak": true}} — шлюз публикует этот state с "sim": true
+
+Локальные правила шлюза
+
+Правило	Условие	Действие
+flat-leak	flat/leak-* → leak = true	flat/valve закрыть, flat/siren включить
+flat-gas	flat/smoke → gas или smoke = true	flat/siren включить, flat/climate → вентиляция на максимум
+entrance-smoke	entrance/smoke → smoke = true	entrance/door release, flat/siren включить
+water-burst	water/pressure ниже порога или water/leak = true	water/valve закрыть, water/pump выключить, water/pipe-light → alarm
+tank-low	water/tank → low = true	water/pump выключить
+rfid-entrance	entrance/rfid event, uid в keys.entrance	entrance/door unlock на door_unlock_s
+rfid-gate	gate/rfid event, uid в keys.gate	gate/barrier open (in или out — по тому, какой датчик машины сработал)
+barrier-safety	gate/car-in или gate/car-out → present = true	Не закрывать шлагбаум, светофор красный для встречного
+yard-lamps	yard/light-sensor lux ниже lux_on, фонари в режиме auto	yard/lamps включить
+
+Мост до сервера. Mosquitto на Raspberry соединяется с Mosquitto на сервере по TLS. На сервере все топики получают префикс объекта site/demo/ — так в будущем можно подключить несколько ЖК. Бэкенд подписан на site/+/district/#.
+
+connection server address <server>:8883 remote_username gateway-demo bridge_cafile /etc/mosquitto/ca.crt cleansession false # наверх: состояния, события, подтверждения, статусы topic district/+/+/state out 0 "" site/demo/ topic district/+/+/event out 1 "" site/demo/ topic district/+/+/ack out 1 "" site/demo/ topic district/board/+/status out 1 "" site/demo/ topic district/board/+/info out 1 "" site/demo/ topic district/gateway/status out 1 "" site/demo/ topic district/gateway/heartbeat out 0 "" site/demo/ topic district/gateway/access out 1 "" site/demo/ topic district/gateway/rule-fired out 1 "" site/demo/ # вниз: команды, правила, ключи, демо topic district/+/+/cmd in 1 "" site/demo/ topic district/board/+/cmd in 1 "" site/demo/ topic district/gateway/rules in 1 "" site/demo/ topic district/gateway/keys in 1 "" site/demo/ topic district/demo/# in 1 "" site/demo/
+
+Если связь с сервером пропала, Mosquitto копит сообщения QoS 1 и досылает их после переподключения; правила и ключи при этом работают по последней полученной версии.
+
+4. REST: вход, пользователи, объекты
+
+Все пути — от /api/v1.
+
+Вход и профиль
+
+Метод	Путь	Что делает	Кто
+POST	/auth/login	Вход по логину и паролю → access + refresh	все
+POST	/auth/refresh	Новый access по refresh	все
+POST	/auth/logout	Отозвать refresh	все
+POST	/auth/panel/pair	Панель обменивает код из QR на токен устройства	panel
+GET	/me	Профиль, роль, квартиры	все
+PATCH	/me	Имя, телефон, аватар	все
+PUT	/me/push-token	Сохранить FCM-токен телефона	resident
+GET / PUT	/me/notification-settings	О чём присылать push (тревоги отключить нельзя)	resident
+
+Пользователи и семья
+
+Метод	Путь	Что делает	Кто
+GET	/users	Список с фильтром по роли и поиском	admin; concierge, support — только жильцы
+POST	/users	Создать жильца, консьержа, оператора, исполнителя	admin
+GET	/users/{id}	Карточка пользователя	admin, concierge, support
+PATCH	/users/{id}	Изменить данные, роль, заблокировать	admin
+POST	/apartments/{id}/members	Пригласить члена семьи	resident (владелец), admin
+PATCH	/apartments/{id}/members/{user_id}	Права члена семьи	resident (владелец)
+DELETE	/apartments/{id}/members/{user_id}	Убрать из квартиры	resident (владелец), admin
+
+Дома, квартиры, автомобили
+
+Метод	Путь	Что делает	Кто
+GET	/buildings	Дома и подъезды	все сотрудники
+GET	/apartments	Квартиры: фильтр по дому, поиск по номеру и фамилии	admin, concierge, support
+POST	/apartments	Создать квартиру (в том числе виртуальную)	admin
+GET	/apartments/{id}	Карточка: жильцы, авто, места, баланс	resident (своя), panel, сотрудники
+GET	/apartments/{id}/rooms	Комнаты и устройства по комнатам	resident, panel
+POST	/apartments/{id}/panel-code	QR-код для привязки настенной панели	admin
+GET / POST	/apartments/{id}/vehicles	Автомобили квартиры: номер, марка	resident, admin
+DELETE	/vehicles/{id}	Удалить автомобиль	resident, admin
+5. REST: устройства, команды, охрана, сценарии
+
+Id устройства в API — {zone}.{device}, например flat.light-kitchen или water.pump: он однозначно связан с MQTT-топиком.
+
+Устройства и команды
+
+Метод	Путь	Что делает	Кто
+GET	/apartments/{id}/state	Всё состояние квартиры одним ответом: устройства, охрана, активные тревоги	resident, panel
+GET	/district/state	Состояние района для схемы: шлагбаум, парковка, двор, водопровод	все
+GET	/devices	Устройства с фильтрами zone, apartment_id, type, online	сотрудники; resident — свои
+GET	/devices/{id}	Устройство и последнее состояние	те же
+PATCH	/devices/{id}	Название, комната, привязка к квартире	admin
+GET	/devices/{id}/history	История показаний: metric, from, to, bucket = raw / hour / day	resident (свои), panel, admin
+POST	/devices/{id}/commands	Команда устройству → 202 и command_id	resident, panel (свои); admin (все)
+GET	/commands/{id}	Статус команды: pending / done / failed / timeout	автор команды
+GET	/boards	Платы: онлайн, прошивка, сигнал, последняя связь + статус шлюза	admin
+POST	/boards/{id}/commands	reboot, ota, identify	admin
+
+POST /api/v1/devices/flat.light-kitchen/commands {"action": "set", "params": {"on": true, "brightness": 70}} → 202 {"command_id": "c-8f2a", "status": "pending"} → по WebSocket: {"type": "command.result", "command_id": "c-8f2a", "status": "done"}
+
+Охрана квартиры
+
+Метод	Путь	Что делает	Кто
+GET	/apartments/{id}/security	Режим охраны, открытые окна и двери, движение	resident, panel
+POST	/apartments/{id}/security/arm	Поставить на охрану {pin}; 409, если открыто окно (можно с force)	resident, panel
+POST	/apartments/{id}/security/disarm	Снять с охраны {pin}	resident, panel
+PUT	/apartments/{id}/security/pin	Сменить PIN	resident (владелец)
+
+Сценарии и автоматизации
+
+Метод	Путь	Что делает	Кто
+GET	/apartments/{id}/scenarios	Встроенные («Ушёл», «Пришёл», «Ночь», «Кино») и свои	resident, panel
+POST	/apartments/{id}/scenarios	Создать: {name, icon, actions: [{device_id, action, params}]}	resident, panel
+PATCH / DELETE	/scenarios/{id}	Изменить или удалить свой сценарий	resident, panel
+POST	/scenarios/{id}/run	Выполнить → список command_id	resident, panel
+GET	/apartments/{id}/automations	Автоматизации квартиры	resident, panel
+POST	/apartments/{id}/automations	Создать: {trigger: {type: time / device, ...}, conditions, actions, enabled}	resident
+PATCH / DELETE	/automations/{id}	Изменить, включить / выключить, удалить	resident
+6. REST: тревоги, инциденты, водопровод
+
+Тревогу создаёт сервер по данным датчика или по rule-fired от шлюза; авария на водопроводе сразу создаёт и инцидент УК.
+
+Тревоги и вызовы консьержа
+
+Метод	Путь	Что делает	Кто
+GET	/alarms	Тревоги: фильтры status (active / acked / resolved / false), level, zone, apartment_id	concierge, support, admin; resident — свои
+GET	/alarms/{id}	Тревога: источник, что уже сделано автоматикой, история	те же
+POST	/alarms/{id}/ack	Принять тревогу (звук у консьержа стихает)	concierge, admin
+POST	/alarms/{id}/false	Отметить ложной	concierge, admin
+POST	/alarms/{id}/escalate	Передать в УК → создаётся инцидент	concierge
+POST	/alarms/{id}/resolve	Закрыть	concierge, admin
+POST	/alarms/{id}/seen	Жилец нажал «Понятно»	resident, panel
+POST	/sos	SOS из квартиры → тревога уровня «авария» консьержу	resident, panel
+POST	/concierge-calls	Вызвать консьержа {apartment_id, reason}	resident, panel
+GET	/concierge-calls	Вызовы с фильтром status	concierge
+POST	/concierge-calls/{id}/accept	Принять вызов	concierge
+POST	/concierge-calls/{id}/close	Закрыть вызов	concierge
+
+Инциденты и пороги
+
+Метод	Путь	Что делает	Кто
+GET	/incidents	Инциденты: фильтры status, assignee_id, building_id	admin, support; staff — свои
+POST	/incidents	Создать вручную {title, description, building_id, level}	admin, concierge
+GET	/incidents/{id}	Инцидент с историей и связанными тревогами	admin, support, staff
+PATCH	/incidents/{id}	Статус (new / in_progress / resolved), исполнитель, срок	admin; staff — статус своих
+POST	/incidents/{id}/comments	Комментарий, фото	admin, staff
+POST	/incidents/{id}/notify	Рассылка жильцам затронутого дома {text}	admin
+GET	/thresholds	Пороги тревог по метрикам	admin
+PUT	/thresholds/{metric}	{warning, critical}; сервер обновляет district/gateway/rules	admin
+
+Водопровод — обёртки над командами устройств с проверкой прав и записью в журнал:
+
+Метод	Путь	Что делает	Кто
+GET	/water/state	Насос, расход, давление, задвижка, бак, активная авария	admin, staff, concierge
+POST	/water/pump	{on, power}	admin
+POST	/water/valve	{open}	admin
+GET	/water/history	Давление и расход за период	admin
+7. REST: доступ, пропуска, парковка, двор
+
+Доступ и ключи
+
+Метод	Путь	Что делает	Кто
+POST	/access/entrance/open	Открыть дверь подъезда {reason}	resident, panel, concierge, admin
+POST	/access/gate/open	Открыть шлагбаум {direction: in / out}	resident, concierge, admin
+GET	/access/log	Журнал: вход по ключу, открытие из приложения, проезд, отказ; фильтры type, apartment_id, from, to	concierge, admin; resident — свой квартиры
+GET	/keys	Ключи и метки: type (rfid / car), user_id, status	admin; concierge — чтение
+POST	/readers/{device_id}/enroll	Режим записи: считыватель ждёт новую метку, uid приходит событием key.scanned	admin
+POST	/keys	Выдать ключ {uid, type, user_id, vehicle_id}; сервер обновляет district/gateway/keys	admin
+PATCH	/keys/{id}	Заблокировать или разблокировать	admin; resident — заблокировать свой потерянный
+DELETE	/keys/{id}	Удалить ключ	admin
+
+Пропуска гостей
+
+Распознавания номеров нет: когда незнакомая машина подъезжает к шлагбауму, консьерж видит событие gate.car и находит пропуск по номеру вручную.
+
+Метод	Путь	Что делает	Кто
+GET	/passes	Пропуска: date, status (active / arrived / left / expired / cancelled), q — поиск по имени и номеру	resident (свои), concierge, admin
+POST	/passes	Создать {type: car / walk, guest_name, car_number, valid_from, valid_to, one_time}	resident; concierge — за жильца
+GET	/passes/{id}	Пропуск	те же
+DELETE	/passes/{id}	Отменить	resident (свой), concierge
+POST	/passes/{id}/arrived	Гость прибыл → push жильцу; для авто сразу открывает шлагбаум	concierge
+POST	/passes/{id}/left	Гость ушёл	concierge
+
+Парковка
+
+Нарушение = закреплённое место занято, а машина владельца по журналу шлагбаума находится за территорией.
+
+Метод	Путь	Что делает	Кто
+GET	/parking/spots	Места: занято, тип, за кем закреплено, статус зарядки	все
+PATCH	/parking/spots/{id}	Тип (assigned / guest / disabled / ev), квартира	admin
+GET	/parking/violations	Нарушения	concierge, admin
+POST	/parking/violations/{id}/resolve	Закрыть нарушение	concierge
+GET	/parking/stats	Заполненность по часам и дням	admin
+
+Двор
+
+Метод	Путь	Что делает	Кто
+GET / PUT	/yard/lighting	Фонари: mode (auto / manual / schedule), schedule {on: "18:00", off: "07:00"}, night_saving	admin
+GET	/yard/bins	Заполненность контейнеров	admin, staff
+POST	/yard/bins/{id}/emptied	Отметить вывоз	admin, staff
+GET	/yard/weather	Погода во дворе	все
+GET / PUT	/yard/irrigation	Режим полива, порог влажности почвы, ручной запуск	admin
+8. REST: заявки, чаты, поддержка
+
+Заявки
+
+Метод	Путь	Что делает	Кто
+GET	/request-categories	Категории: сантехника, электрика, уборка, вывоз мусора, другое	все
+GET	/requests	Заявки: status (new / assigned / in_progress / done / closed / cancelled), assignee_id, category	resident (свои), admin, support; staff — назначенные
+POST	/requests	Создать {category, description, photos: [file_id], apartment_id}; сервер сам создаёт заявки на вывоз мусора	resident, panel, support, admin
+GET	/requests/{id}	Заявка с историей статусов, фото и chat_id	те же
+PATCH	/requests/{id}	Статус, исполнитель, срок	admin, support; staff — статус своих
+POST	/requests/{id}/photos	Фото {file_id, kind: before / after}	staff, admin
+POST	/requests/{id}/cancel	Отменить, пока заявка в статусе new	resident
+POST	/requests/{id}/rating	Оценка {stars, comment} после выполнения	resident
+
+Чаты
+
+У чата есть тип: concierge, support, request (создаётся вместе с заявкой), house (один на дом, жильцы добавляются сами). Обращение в поддержку — это чат типа support со статусом и оператором, ticket_id = chat_id.
+
+Метод	Путь	Что делает	Кто
+GET	/chats	Мои диалоги: фильтр type, счётчик непрочитанного, последнее сообщение	все
+POST	/chats	Начать диалог {type: concierge / support, subject}; для support создаётся обращение	resident, panel
+GET	/chats/{id}	Диалог: участники, статус обращения, закреплённые	участники
+GET	/chats/{id}/messages	Сообщения ?before=<message_id>&limit=50	участники
+POST	/chats/{id}/messages	Отправить {text, attachments: [file_id], reply_to}	участники
+POST	/chats/{id}/read	Прочитано до {last_message_id}	участники
+GET	/buildings/{id}/chat	Общий чат дома → chat_id	resident, panel, admin
+POST	/chats/{id}/messages/{message_id}/pin	Закрепить сообщение	admin
+DELETE	/chats/{id}/messages/{message_id}	Удалить сообщение	admin; автор — своё
+POST	/chats/{id}/mutes	Временно ограничить жильца {user_id, until}	admin
+DELETE	/chats/{id}/mutes/{user_id}	Снять ограничение	admin
+
+«Печатает…» идёт только по WebSocket, без REST.
+
+Поддержка
+
+Метод	Путь	Что делает	Кто
+GET	/support/tickets	Очередь: status (open / in_progress / resolved), assignee = me / none / any	support, admin
+POST	/support/tickets/{id}/take	Взять себе	support
+POST	/support/tickets/{id}/assign	Передать коллеге {user_id}	support, admin
+POST	/support/tickets/{id}/resolve	Отметить решённым	support
+POST	/support/tickets/{id}/reopen	Открыть снова	resident
+POST	/support/tickets/{id}/rating	Оценка {stars, comment}	resident
+POST	/support/tickets/{id}/to-request	Создать заявку из обращения	support
+GET / POST	/support/templates	Шаблоны быстрых ответов	support, admin
+PATCH / DELETE	/support/templates/{id}	Изменить или удалить шаблон	support, admin
+GET / PUT	/support/settings	Рабочее время, текст автоответа, автоназначение	admin
+GET	/support/stats	Время первого ответа, время решения, оценки	admin
+9. REST: счётчики, оплата, объявления, служебное
+
+Счётчики и оплата (имитация)
+
+Оплата идёт через тестовый провайдер без настоящих денег. Провайдер спрятан за одним интерфейсом на бэкенде, чтобы потом заменить его настоящим.
+
+Метод	Путь	Что делает	Кто
+GET	/apartments/{id}/meters	Текущие показания воды и электричества, расход за сегодня и за месяц	resident, panel, admin
+GET	/meters/readings	Показания по квартирам за период: apartment_id, from, to, bucket = day / month	resident (свои), admin
+GET	/meters/export.csv	Выгрузка показаний в CSV	admin
+GET / PUT	/billing/tariffs	Тарифы: вода, электричество, содержание дома, вывоз мусора	admin
+POST	/billing/invoices/generate	Сформировать квитанции {period: "2026-11"} для всех квартир	admin
+GET	/invoices	Квитанции: apartment_id, status (unpaid / paid), period	resident (свои), panel, admin
+GET	/invoices/{id}	Квитанция с расшифровкой по услугам	те же
+GET	/invoices/{id}/pdf	Квитанция в PDF	resident, admin
+POST	/invoices/{id}/pay	Тестовая оплата → {payment_id, status: succeeded, receipt_url}	resident
+GET	/payments	История платежей	resident (свои), admin
+GET	/billing/debtors	Должники и суммы	admin
+POST	/billing/reminders	Разослать напоминания должникам	admin
+
+Объявления, уведомления, посылки, смены
+
+Метод	Путь	Что делает	Кто
+GET	/announcements	Объявления для меня (с пометкой «прочитано») или все — для УК	все
+POST	/announcements	Создать {title, text, scope: all / building / entrance, target_id, priority} → push и показ на панелях	admin
+POST	/announcements/{id}/read	Отметить прочитанным	resident, panel
+GET	/announcements/{id}/reads	Сколько и кто прочитал	admin
+GET	/notifications	История уведомлений пользователя	все
+POST	/notifications/read-all	Прочитать все	все
+POST	/notify/apartment/{id}	Сообщение жильцу от консьержа («ваша машина мешает») → чат + push	concierge
+GET / POST	/parcels	Посылки: список, принять {apartment_id, description} → push жильцу	concierge; resident — свои
+POST	/parcels/{id}/handed	Посылка выдана	concierge
+POST	/shifts/start, /shifts/end	Принять и сдать смену	concierge
+GET / POST	/shift-notes	Заметки для следующей смены	concierge
+
+Служебное
+
+Метод	Путь	Что делает	Кто
+POST	/files	Загрузить фото или файл (multipart) → {id, url}	все
+GET	/audit	Журнал действий: user_id, action, from, to	admin
+GET	/analytics/summary	Заявки, аварии, среднее время решения, расход воды за период	admin
+GET	/health	Сервер, база, MQTT, шлюз онлайн	без авторизации
+POST	/demo/seed	Заполнить демо-данными: виртуальные квартиры, жильцы, история показаний	admin
+POST	/demo/reset	Сбросить устройства и тревоги → district/demo/reset	admin
+POST	/demo/simulate	Имитировать событие {device_id, state} → district/demo/simulate	admin
+POST	/demo/burst	Открыть или закрыть клапан «имитация прорыва» {open}	admin
+10. WebSocket и push
+
+Подключение. wss://<server>/api/v1/ws?token=<access_token>. Канал user подключается сам, остальные клиент запрашивает; сервер отказывает в каналах, которые роли не положены.
+
+клиент → {"type": "subscribe", "channels": ["apartment:12", "district", "chats"]} клиент → {"type": "typing", "chat_id": 45} клиент → {"type": "ping"} сервер → {"type": "pong"} сервер → {"type": "device.state", "data": {...}, "ts": "2026-11-08T14:30:00+03:00"}
+
+Каналы
+
+Канал	Что приходит	Кто может подписаться
+user	notification, announcement.created, invoice.created, payment.succeeded, command.result своих команд	все, автоматически
+apartment:{id}	device.state устройств квартиры, security.changed, alarm.* по квартире, doorbell	resident, panel своей квартиры
+district	device.state зон gate / parking / yard / water, parking.spot, board.status, gateway.status	все
+alarms	alarm.created, alarm.updated, concierge.call	concierge, support, admin
+access	access.event, gate.car, pass.updated, key.scanned	concierge, admin
+chats	chat.message, chat.read, chat.typing во всех моих чатах	все
+support	support.ticket — новые и изменённые обращения	support, admin
+requests	request.updated — мои, назначенные или все (для УК)	resident, staff, support, admin
+incidents	incident.created, incident.updated	admin, support, staff
+
+События
+
+Событие	Пример data
+device.state	{"device_id": "flat.light-kitchen", "state": {"on": true, "brightness": 70}}
+command.result	{"command_id": "c-8f2a", "status": "done", "error": null}
+board.status	{"board_id": "esp-gate", "online": false}
+gateway.status	{"online": true, "server_link": "ok", "cpu_temp": 52}
+security.changed	{"apartment_id": 12, "armed": true}
+alarm.created, alarm.updated	{"id": 101, "type": "leak", "level": "critical", "device_id": "flat.leak-bath", "status": "active", "auto_actions": ["flat.valve closed"]}
+concierge.call	{"id": 7, "apartment_id": 12, "reason": "sos"}
+doorbell	{"apartment_id": 12}
+access.event	{"type": "rfid", "reader": "entrance", "user_id": 5, "granted": true}
+gate.car	{"direction": "in", "known": false, "key_id": null}
+parking.spot	{"spot_id": "spot-03", "occupied": true, "violation": false}
+pass.updated	{"id": 33, "status": "arrived"}
+key.scanned	{"reader": "gate.rfid", "uid": "0B77E120"}
+request.updated	{"id": 58, "status": "in_progress", "assignee_id": 9}
+incident.created, incident.updated	{"id": 12, "status": "in_progress", "level": "critical"}
+chat.message	{"chat_id": 45, "message": {"id": 901, "author_id": 5, "text": "Добрый день", "attachments": []}}
+chat.read	{"chat_id": 45, "user_id": 5, "last_message_id": 901}
+chat.typing	{"chat_id": 45, "user_id": 5}
+support.ticket	{"id": 45, "status": "open", "assignee_id": null}
+announcement.created	{"id": 3, "title": "Плановое отключение воды", "priority": "high"}
+invoice.created, payment.succeeded	{"invoice_id": 77, "amount": 4250.0}
+notification	{"id": 310, "kind": "parcel", "title": "Вам посылка"}
+
+Push на телефон (Firebase). В data лежат type и id — по ним приложение открывает нужный экран. Панель получает всё только по WebSocket.
+
+type	Когда	Куда ведёт	Можно отключить
+alarm	Тревога в квартире или авария в доме	Экран тревоги	нет
+doorbell	Звонок в дверь квартиры	Главная	да
+guest_arrived	Консьерж отметил гостя	Пропуск	да
+request_status	Изменился статус заявки	Заявка	да
+chat_message	Новое сообщение от консьержа, поддержки или исполнителя	Чат	да
+house_chat	Новое в общем чате дома (по умолчанию выключено)	Чат дома	да
+announcement	Объявление УК	Объявление	да, кроме важных
+invoice	Новая квитанция или напоминание об оплате	Квитанция	да
+parcel	Посылка у консьержа	Уведомления	да
+parking_violation	На вашем месте чужая машина	Парковка	да
+11. Кто что использует
+
+Клиенты работают только с REST и WebSocket; MQTT знают только платы, шлюз и бэкенд.
+
+Часть	MQTT	REST	WebSocket и push
+ESP32	Публикует state, event, ack своих устройств, board/{id}/status и info; подписана на cmd своих устройств и board/{id}/cmd	—	—
+Шлюз Raspberry	Слушает district/#; публикует cmd по правилам и gateway/*; получает gateway/rules, gateway/keys, demo/*; мост до сервера	—	—
+Бэкенд	Слушает site/+/district/#; публикует cmd, board/+/cmd, gateway/rules, gateway/keys, demo/*	Все эндпоинты из разделов 4–9	Рассылает все события; push через Firebase
+Панель в квартире (Unity)	—	auth/panel/pair, apartments/{id}/state, rooms, devices (команды, история), security, scenarios, alarms/{id}/seen, sos, concierge-calls, chats, buildings/{id}/chat, requests (создать), announcements, meters, invoices (просмотр), parking/spots, yard/weather, access/entrance/open	Каналы user, apartment:{id}, district, chats; push нет
+Мобильное приложение (Flutter)	—	auth, me, members, vehicles, apartments/{id}/state, devices, security, scenarios, automations, alarms/{id}/seen, sos, access/*/open, passes, parking/spots, requests, chats, support/tickets/{id}/reopen и rating, meters, invoices, invoices/{id}/pay, payments, announcements, notifications, parcels, files	Каналы user, apartment:{id}, district, chats, requests; push всех типов
+Пульт консьержа (TS)	—	district/state, alarms, concierge-calls, access/* (открыть, журнал), keys (чтение), passes (+ arrived, left), parking/spots, parking/violations, users, apartments, chats, notify/apartment/{id}, parcels, shifts, shift-notes, incidents (создать), files	Каналы user, district, alarms, access, chats
+Панель УК (TS)	—	users, apartments, panel-code, devices, boards, district/state, water/*, thresholds, incidents, alarms, requests, support/*, chats (в том числе модерация), keys, readers/{id}/enroll, parking/*, yard/*, meters/*, billing/*, invoices, announcements, audit, analytics/summary, demo/*	Каналы user, district, alarms, access, chats, support, requests, incidents
+Мобильный режим сотрудника (будущее)	—	requests, incidents, water/*, support/*, files — те же, что у панели УК, с ролью staff	Каналы requests, incidents, chats; push request_status, alarm
+
+FastAPI сам строит OpenAPI-схему из этих эндпоинтов; из неё генерируются клиенты для TypeScript и Dart, панель на Unity сверяется с ней вручную.
