@@ -70,11 +70,78 @@
   color: var(--primary-color);
 }
 
+/* Блок пользователя внизу сайдбара */
+.userBlock {
+  margin-top: auto;
+  padding-top: 24px;
+  border-top: 1px solid var(--input-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.userName {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.userRole {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.logoutButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: var(--border-radius);
+  background-color: #F4F4F8;
+  color: var(--text-main);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.logoutButton:hover {
+  background-color: #F0EDFF;
+  color: var(--primary-color);
+}
+
 /* Правая часть с контентом */
 .contentArea {
   flex: 1;
   padding: 32px;
   overflow-y: auto;
+}
+
+/* Сообщение для неавторизованного пользователя */
+.authRequired {
+  max-width: 420px;
+  margin: 80px auto;
+  text-align: center;
+}
+
+.authRequired h1 {
+  font-size: 24px;
+  margin-bottom: 12px;
+}
+
+.authRequired p {
+  color: var(--text-muted);
+  margin-bottom: 24px;
+}
+
+.loginButton {
+  display: inline-block;
+  padding: 12px 24px;
+  background-color: var(--primary-color);
+  color: #FFFFFF;
+  border-radius: var(--border-radius);
+  text-decoration: none;
+  font-weight: 600;
 }
 
 /* Адаптив для мобильных устройств */

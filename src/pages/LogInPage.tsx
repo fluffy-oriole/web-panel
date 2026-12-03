@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, House, Lock, User } from 'lucide-react';
 import styles from './LoginPage.module.css';
 import { login } from '../api/auth';
+import { allowedRoles } from '../roles';
 
 type LoginForm = {
   login: string;
@@ -22,6 +23,7 @@ const Login = () => {
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
+    setError(null);
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -40,6 +42,15 @@ const Login = () => {
         login: form.login.trim(),
         password: form.password,
       });
+
+      const role = data.user?.role;
+      if (!allowedRoles.includes(role)) {
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('refresh_token');
+        localStorage.removeItem('user');
+        setError('Ваша роль не имеет доступа к панели управляющей компании');
+        return;
+      }
 
       localStorage.setItem('access_token', data.access_token);
       localStorage.setItem('refresh_token', data.refresh_token);
@@ -108,7 +119,7 @@ const Login = () => {
               />
             </div>
 
-            {error && <p role="alert">{error}</p>}
+            {error && <p className={styles.errorMessage} role="alert">{error}</p>}
 
             <button className="btn-primary" type="submit" disabled={isSubmitting}>
               {isSubmitting ? 'Вход...' : 'Войти'}

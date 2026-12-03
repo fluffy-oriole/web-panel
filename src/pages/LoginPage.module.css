@@ -102,6 +102,15 @@
   flex-direction: column;
 }
 
+.errorMessage {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: var(--border-radius);
+  background-color: #FFF0F0;
+  color: #C62828;
+  font-size: 14px;
+}
+
 .forgotPassword {
   text-align: right;
   width: 100%;
