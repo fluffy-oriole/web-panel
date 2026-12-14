@@ -37,8 +37,7 @@
 .refreshButton,
 .primaryButton,
 .secondaryButton,
-.successButton,
-.ghostButton {
+.successButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -88,21 +87,10 @@
   background-color: #256428;
 }
 
-.ghostButton {
-  border: 1px solid var(--input-border);
-  background-color: #ffffff;
-  color: var(--text-main);
-}
-
-.ghostButton:hover {
-  background-color: #f0f0f5;
-}
-
 .refreshButton:disabled,
 .primaryButton:disabled,
 .secondaryButton:disabled,
-.successButton:disabled,
-.ghostButton:disabled {
+.successButton:disabled {
   opacity: 0.6;
   cursor: default;
 }
@@ -822,28 +810,6 @@
 .compact .column {
   flex: 1 1 auto;
   width: 100%;
-}
-
-.compact .myTasks {
-  grid-template-columns: 1fr;
-}
-
-.compact .incidentGrid,
-.compact .staffGrid {
-  grid-template-columns: 1fr;
-}
-
-.compact .modal {
-  max-width: 100%;
-}
-
-.compact .inlineForm {
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.compact .inlineForm button {
-  justify-content: center;
 }
 
 @media (max-width: 900px) {

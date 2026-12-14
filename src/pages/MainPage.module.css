@@ -1,0 +1,373 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.header h1 {
+  font-size: 26px;
+}
+
+.header p {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.error {
+  padding: 12px 14px;
+  border-radius: var(--border-radius);
+  background-color: #fff0f0;
+  color: #c62828;
+  font-size: 14px;
+}
+
+.secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--border-radius);
+  background-color: #ffffff;
+  color: var(--text-main);
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.secondaryButton:hover {
+  background-color: #f0f0f5;
+}
+
+.secondaryButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.statCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--border-radius);
+  background-color: #ffffff;
+}
+
+.statTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.statIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background-color: #f1edff;
+  color: var(--primary-color);
+  flex-shrink: 0;
+}
+
+.statCard strong {
+  color: var(--text-main);
+  font-size: 22px;
+  line-height: 1.15;
+}
+
+.statHint {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--border-radius);
+  background-color: #ffffff;
+}
+
+.cardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cardTitle h2 {
+  font-size: 18px;
+}
+
+.cardIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background-color: #f1edff;
+  color: var(--primary-color);
+  flex-shrink: 0;
+}
+
+.countBadge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background-color: #f2f2f7;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--primary-color);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid #f0f0f3;
+}
+
+.listItem:last-child {
+  border-bottom: none;
+}
+
+.itemMain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.itemText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemDate {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.badgeInfo,
+.badgeOk,
+.badgeOff,
+.badgeCritical,
+.badgeWarning {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.badgeInfo {
+  background-color: #eef3ff;
+  color: #2f5bd3;
+}
+
+.badgeOk {
+  background-color: #e8f5e9;
+  color: #2e7d32;
+}
+
+.badgeOff {
+  background-color: #f2f2f7;
+  color: #6c6c70;
+}
+
+.badgeCritical {
+  background-color: #fff0f0;
+  color: #c62828;
+}
+
+.badgeWarning {
+  background-color: #fff6e0;
+  color: #9a6700;
+}
+
+.weatherGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.weatherRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f0f0f3;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.weatherRow:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.weatherRow strong {
+  color: var(--text-main);
+  font-size: 14px;
+  text-align: right;
+}
+
+.quickLinks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quickLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--border-radius);
+  background-color: #fafafc;
+  color: var(--text-main);
+  text-decoration: none;
+}
+
+.quickLink:hover {
+  border-color: var(--primary-color);
+  background-color: #f6f3ff;
+}
+
+.quickIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background-color: #ffffff;
+  color: var(--primary-color);
+  border: 1px solid var(--input-border);
+  flex-shrink: 0;
+}
+
+.quickText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.quickText strong {
+  font-size: 13px;
+}
+
+.quickText small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.quickArrow {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+@media (max-width: 1000px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .secondaryButton {
+    width: 100%;
+  }
+
+  .listItem {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .itemMain {
+    flex-wrap: wrap;
+  }
+}

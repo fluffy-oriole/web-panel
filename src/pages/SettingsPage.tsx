@@ -623,8 +623,8 @@ function SettingsPage() {
                           <option value="below">Ниже порога</option>
                         </select>
                       </label>
-
-                      <button
+                    </div>
+                    <button
                         type="button"
                         className={styles.primaryButton}
                         onClick={() => void handleThresholdSave(item.metric)}
@@ -633,7 +633,6 @@ function SettingsPage() {
                         <Save size={16} />
                         {savingThreshold === item.metric ? 'Сохранение...' : 'Сохранить'}
                       </button>
-                    </div>
                   </div>
                 );
               })}

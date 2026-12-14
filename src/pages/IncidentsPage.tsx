@@ -7,7 +7,6 @@ import {
   Plus,
   RefreshCw,
   Send,
-  Smartphone,
   Users,
   Wrench,
   X,
@@ -206,7 +205,7 @@ function IncidentsPage() {
   const canCommentIncident = isAdmin || isStaff;
 
   const [tab, setTab] = useState<Tab>('incidents');
-  const [compact, setCompact] = useState(isStaff);
+
 
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [requests, setRequests] = useState<RequestItem[]>([]);
@@ -837,7 +836,7 @@ function IncidentsPage() {
   };
 
   return (
-    <div className={compact ? `${styles.page} ${styles.compact}` : styles.page}>
+    <div className={styles.page}>
       <div className={styles.header}>
         <div>
           <h1>Работа с проблемами</h1>
@@ -850,14 +849,6 @@ function IncidentsPage() {
           <span className={socketOnline ? styles.badgeOk : styles.badgeOff}>
             live: {socketOnline ? 'онлайн' : 'офлайн'}
           </span>
-          <button
-            type="button"
-            className={styles.ghostButton}
-            onClick={() => setCompact((value) => !value)}
-          >
-            <Smartphone size={16} />
-            {compact ? 'Обычный режим' : 'Мобильный режим'}
-          </button>
           <button type="button" className={styles.refreshButton} onClick={() => void loadAll()} disabled={loading}>
             <RefreshCw size={16} />
             Обновить
